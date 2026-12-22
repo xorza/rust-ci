@@ -4,6 +4,9 @@ inputs:
   apt-packages:
     description: Packages the build needs on Linux, split by spaces. Other OSes ignore them.
     default: ""
+  folder:
+    description: The folder of the cargo workspace, which holds its rust-toolchain.toml.
+    default: .
 runs:
   using: composite
   steps:
@@ -22,16 +25,22 @@ runs:
     # argument it reads rust-toolchain.toml, so CI and a local build use one compiler.
     - name: Install the toolchain
       shell: bash
-      run: |
+      working-directory: ${{ inputs.folder }}
+      # What is written is rustup's own name for the toolchain it installed.
+      run: | # zizmor: ignore[github-env]
         {
           echo 'RUST_BACKTRACE=full'
           echo 'CARGO_TERM_COLOR=always'
           echo "RUST_CI_TEST_LOG=$RUNNER_TEMP/rust-ci-test.log"
         } >> "$GITHUB_ENV"
         rustup toolchain install
+        # The steps that run outside the folder, the cache's among them, use it too.
+        toolchain="$(rustup show active-toolchain)"
+        echo "RUSTUP_TOOLCHAIN=${toolchain%% *}" >> "$GITHUB_ENV"
         rustc -vV
         cargo -V
     - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       with:
+        workspaces: ${{ inputs.folder }}
         # Only the default branch writes, so a pull request cannot evict what it reads.
         save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}

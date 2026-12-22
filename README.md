@@ -49,7 +49,7 @@ jobs:
 
 | Action | What it does |
 |---|---|
-| `setup` | Installs the toolchain of `rust-toolchain.toml` and the `apt-packages`, sets `RUST_BACKTRACE=full`, and restores the build cache |
+| `setup` | Installs the toolchain of the `rust-toolchain.toml` in `folder`, the root where none is named, and the `apt-packages`, sets `RUST_BACKTRACE=full`, and restores the build cache |
 | `lavapipe` | Installs Mesa lavapipe on Linux and Windows, and prints the adapter on each OS |
 | `crash-capture` | Arms the OS's route from a crash to a stack, and proves it with one crash |
 | `test` | Runs a test command and keeps its output for `failure-report` |
