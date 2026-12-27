@@ -14,6 +14,7 @@ jobs:
     name: gate (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
+    continue-on-error: ${{ startsWith(matrix.os, 'macos-') }} # `result` judges it.
     strategy:
       fail-fast: false
       matrix:
@@ -22,20 +23,30 @@ jobs:
       - uses: actions/checkout@<sha> # v1
         with:
           persist-credentials: false
-      - uses: xorza/rust-ci/setup@<sha> # v1
+      - uses: xorza/rust-ci/setup@<sha> # v2
         with:
           apt-packages: libclang-dev
-      - uses: xorza/rust-ci/lavapipe@<sha> # v1
-      - uses: xorza/rust-ci/crash-capture@<sha> # v1
-      - uses: xorza/rust-ci/test@<sha> # v1
+      - uses: xorza/rust-ci/lavapipe@<sha> # v2
+      - uses: xorza/rust-ci/crash-capture@<sha> # v2
+      - uses: xorza/rust-ci/test@<sha> # v2
         if: ${{ !cancelled() }}
         timeout-minutes: 60
         with:
           command: cargo --locked test
-      - uses: xorza/rust-ci/failure-report@<sha> # v1
+      - uses: xorza/rust-ci/failure-report@<sha> # v2
         if: failure()
         with:
           paths: test_output/**
+
+  # A job that GitHub has no machine for, as macOS's often, else fails the run. It needs every other job.
+  result:
+    needs: [gate, workflows]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-26.04
+    permissions:
+      actions: read
+    steps:
+      - uses: xorza/rust-ci/result@<sha> # v2
 
   workflows:
     name: workflow checks
@@ -44,16 +55,17 @@ jobs:
       - uses: actions/checkout@<sha> # v1
         with:
           persist-credentials: false
-      - uses: xorza/rust-ci/workflow-check@<sha> # v1
+      - uses: xorza/rust-ci/workflow-check@<sha> # v2
 ```
 
 | Action | What it does |
 |---|---|
-| `setup` | Installs the toolchain of the `rust-toolchain.toml` in `folder`, the root where none is named, and the `apt-packages`, sets `RUST_BACKTRACE=full`, and restores the build cache |
+| `setup` | Installs the toolchain of the `rust-toolchain.toml` in `folder`, the root where none is named, and the `apt-packages`, sets `RUST_BACKTRACE=full`, and restores the build cache unless `cache` is `false` |
 | `lavapipe` | Installs Mesa lavapipe on Linux and Windows, and prints the adapter on each OS |
 | `crash-capture` | Arms the OS's route from a crash to a stack, and proves it with one crash |
 | `test` | Runs a test command and keeps its output for `failure-report` |
 | `failure-report` | Prints each crash's stack, lists crashes and failed tests in the job summary, and uploads `paths` |
+| `result` | Fails for each job of the run that ran and did not end well or is not in its `needs`, and warns of each that no machine took |
 | `workflow-check` | Runs `actionlint` and `zizmor` |
 
 ## Decisions
@@ -76,6 +88,13 @@ jobs:
   Cost: a cancelled commit has no result.
 - **`actionlint`, `zizmor` and Dependabot in each caller.** Refused: no checks, as a workflow error
   then shows only on a run. Cost: Dependabot pull requests, and findings to fix or waive.
+- **A job that no machine took is a warning, and no red run.** GitHub fails a run where it has had
+  no Mac for a job in 15 minutes, though nothing of the caller is wrong. The macOS jobs have
+  [`continue-on-error`](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_idcontinue-on-error),
+  and `result` reads how each job ended, which GitHub's API says of those too. Refused:
+  `continue-on-error` alone, which hides a mistake on macOS; to start the job again, which can be
+  done only once the run has ended and the notice is sent. Cost: a green run may have no macOS in
+  it, which its summary says.
 - **A step limit ends a hang, with no stack.** Refused for now: a signal on timeout, as cirunner sends
   it, until a hang shows.
 - **A proof in each lane.** `crash-capture` fails unless one crash gives a stack with the program's own

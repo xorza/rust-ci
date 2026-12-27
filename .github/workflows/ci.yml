@@ -22,10 +22,11 @@ jobs:
     name: self-test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
+    continue-on-error: ${{ startsWith(matrix.os, 'macos-') }} # `result` judges it.
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-26.04, macos-26, windows-2025]
+        os: [ubuntu-26.04, ubuntu-26.04-arm, macos-26, windows-2025]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -51,10 +52,37 @@ jobs:
           "$RUNNER_TEMP/rust-ci-self-test.exe" || echo "the crash exits with $?"
       - id: report
         uses: ./failure-report
+        with:
+          paths: ${{ runner.temp }}/rust-ci-test.log
       - name: Check the report
         env:
           CRASH_COUNT: ${{ steps.report.outputs.crash-count }}
         run: '[ "$CRASH_COUNT" = 1 ]'
+
+  judge:
+    name: judge
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash result/self_test.sh
+
+  result:
+    name: result
+    needs: [self-test, judge, workflows]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./result
 
   workflows:
     name: workflow checks
