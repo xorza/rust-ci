@@ -1,5 +1,5 @@
 name: Set up Rust
-description: Installs the toolchain of the caller's rust-toolchain.toml and restores the build cache, if there is one.
+description: Installs the toolchain of the caller's rust-toolchain.toml and restores the build cache.
 inputs:
   apt-packages:
     description: Packages the build needs on Linux, split by spaces. Other OSes ignore them.
@@ -7,9 +7,6 @@ inputs:
   folder:
     description: The folder of the cargo workspace, which holds its rust-toolchain.toml.
     default: .
-  cache:
-    description: Whether to keep what cargo builds. A workspace with no dependency has nothing to keep.
-    default: "true"
 runs:
   using: composite
   steps:
@@ -43,7 +40,6 @@ runs:
         rustc -vV
         cargo -V
     - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      if: inputs.cache == 'true'
       with:
         workspaces: ${{ inputs.folder }}
         # Only the default branch writes, so a pull request cannot evict what it reads.
