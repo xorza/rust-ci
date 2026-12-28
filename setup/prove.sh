@@ -26,7 +26,7 @@ while [ "$SECONDS" -lt "$wait_s_max" ]; do
         echo "the stack took ${SECONDS} s"
         case "$RUNNER_OS" in
         macOS) rm -f "$RUST_CI_CRASH_DIR"/rust-ci-self-test* ;;
-        *) rm -f "$RUST_CI_CRASH_DIR"/* ;;
+        *) rm -f "${RUST_CI_CRASH_DIR:?}"/* ;;
         esac
         exit 0
     fi

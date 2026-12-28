@@ -1,0 +1,39 @@
+name: Run the gate on macOS
+description: >
+  Starts the caller's gate on macOS as a run of its own, waits for it and ends as it did, but for one
+  that no machine took, which is a warning. Runs on Linux, in a job with the permission
+  `actions: write`. A cancelled job cancels the run it started.
+inputs:
+  workflow:
+    description: >
+      The file name of the workflow, on the default branch. It has one job, and takes the runner's
+      label as `os` and the commit to check as `commit` by `workflow_dispatch`.
+    required: true
+  os:
+    description: The label of the runner.
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Start the run
+      id: start
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        WORKFLOW: ${{ inputs.workflow }}
+        RUNNER_LABEL: ${{ inputs.os }}
+      run: python3 "$GITHUB_ACTION_PATH/macos.py" start "$WORKFLOW" "$RUNNER_LABEL"
+    - name: Wait for the run
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        RUN: ${{ steps.start.outputs.run }}
+      run: python3 "$GITHUB_ACTION_PATH/macos.py" wait "$RUN"
+    # Else the Mac works on for a run that nobody reads.
+    - name: Cancel the run
+      if: ${{ cancelled() && steps.start.outputs.run }}
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        RUN: ${{ steps.start.outputs.run }}
+      run: gh run cancel "$RUN" --repo "$GITHUB_REPOSITORY"

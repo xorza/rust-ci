@@ -1,0 +1,62 @@
+name: Self-test
+run-name: self-test (${{ inputs.os }})
+
+# `ci.yml` calls it for Linux and Windows, and the action `macos` starts it for macOS.
+on:
+  workflow_call:
+    inputs:
+      os:
+        description: The label of the runner.
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      os:
+        description: The label of the runner.
+        required: true
+        type: string
+      commit:
+        description: The commit to check. The newest of the branch where none is named.
+        type: string
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  self-test:
+    name: self-test (${{ inputs.os }})
+    runs-on: ${{ inputs.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+      - uses: ./setup
+      - uses: ./lavapipe
+      # A command that fails must fail the step, through the `tee`, and leave its output.
+      - id: failing
+        uses: ./test
+        continue-on-error: true
+        with:
+          command: echo 'test a::b ... FAILED'; exit 7
+      - name: Check the failed test run
+        env:
+          OUTCOME: ${{ steps.failing.outcome }}
+        run: |
+          [ "$OUTCOME" = failure ]
+          [ "$(cat "$RUST_CI_TEST_LOG")" = 'test a::b ... FAILED' ]
+      # The program of `setup`, whose crash stays in place for the report.
+      - name: Leave one crash
+        run: |
+          "$RUNNER_TEMP/rust-ci-self-test.exe" || echo "the crash exits with $?"
+      - id: report
+        uses: ./failure-report
+      - name: Check the report
+        env:
+          CRASH_COUNT: ${{ steps.report.outputs.crash-count }}
+        run: '[ "$CRASH_COUNT" = 1 ]'

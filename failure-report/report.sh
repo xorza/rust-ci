@@ -9,7 +9,7 @@ wait_s_max=30
 
 crash_count=0
 if [ -z "${RUST_CI_CRASH_DIR:-}" ]; then
-    echo 'the job failed before `crash-capture`, so no crash can show'
+    echo 'the job failed before `setup` armed the crash route, so no crash can show'
 else
     stacks=""
     while [ -z "$stacks" ] && [ "$SECONDS" -lt "$wait_s_max" ]; do

@@ -1,5 +1,8 @@
 name: Set up Rust
-description: Installs the toolchain of the caller's rust-toolchain.toml and restores the build cache.
+description: >
+  Installs the toolchain of the caller's rust-toolchain.toml, restores the build cache, and arms each
+  OS's route from a crashed process to a stack. One crash proves the route, so a later "no crash"
+  means none.
 inputs:
   apt-packages:
     description: Packages the build needs on Linux, split by spaces. Other OSes ignore them.
@@ -44,3 +47,9 @@ runs:
         workspaces: ${{ inputs.folder }}
         # Only the default branch writes, so a pull request cannot evict what it reads.
         save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+    - name: Arm the crash route
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/arm.sh"
+    - name: Prove the crash route
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/prove.sh"
